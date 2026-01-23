@@ -2,21 +2,21 @@
 <html lang="zh-TW">
 <head>
     <meta charset="UTF-8">
-    <title>PCB 導角作業圖示化系統 v2</title>
+    <title>PCB 導角圖示化開單系統 v3</title>
     <style>
         body { font-family: "Microsoft JhengHei", sans-serif; padding: 20px; background-color: #f0f2f5; }
         .container { max-width: 1000px; margin: auto; background: white; padding: 25px; border-radius: 12px; }
         .input-section { border-bottom: 2px solid #eee; padding-bottom: 20px; margin-bottom: 20px; }
         textarea { width: 100%; height: 120px; padding: 10px; border: 1px solid #ccc; font-size: 16px; }
         .controls { margin-top: 10px; display: flex; align-items: center; gap: 20px; }
-        button { padding: 12px 30px; background-color: #2c3e50; color: white; border: none; cursor: pointer; }
+        button { padding: 12px 30px; background-color: #2c3e50; color: white; border: none; cursor: pointer; border-radius: 4px; }
         
-        .result-table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        h3 { border-left: 5px solid #2c3e50; padding-left: 10px; margin-top: 30px; }
+        .result-table { width: 100%; border-collapse: collapse; margin-top: 10px; }
         .result-table th, .result-table td { border: 2px solid #000; padding: 10px; text-align: center; }
         
-        /* 圖示核心：強化列印顯色 */
         .pcb-container {
-            width: 70px; height: 90px;
+            width: 60px; height: 80px;
             border: 3px solid #000;
             margin: auto;
             position: relative;
@@ -24,15 +24,14 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 24px; font-weight: 900;
+            font-size: 22px; font-weight: 900;
             -webkit-print-color-adjust: exact;
         }
 
-        /* 導角斜線：黑色粗線 */
         .slash {
             position: absolute;
-            width: 35px;
-            height: 6px; /* 加粗斜線 */
+            width: 30px;
+            height: 6px;
             background-color: #000 !important;
             -webkit-print-color-adjust: exact;
         }
@@ -41,12 +40,9 @@
         .s-3 { bottom: 4px; right: -10px; transform: rotate(-45deg); }
         .s-4 { bottom: 4px; left: -10px; transform: rotate(45deg); }
 
-        .note-cell { min-width: 150px; }
-        
         @media print {
             .input-section, .controls { display: none; }
             body { background: white; padding: 0; }
-            .result-table { width: 100%; }
         }
     </style>
 </head>
@@ -54,26 +50,39 @@
 
 <div class="container">
     <div class="input-section">
-        <h2>PCB 導角圖示化開單系統</h2>
-        <textarea id="inputList" placeholder="aY05E12&#10;ay06E21&#10;aSA4E11"></textarea>
+        <h2>PCB 導角圖示化作業單</h2>
+        <textarea id="inputList" placeholder="請輸入物料，例如：&#10;aY05E12&#10;ay06E21&#10;aSA4E11"></textarea>
         <div class="controls">
-            <label><input type="checkbox" id="centerFlag"> **最後一行是中間層** (自動鏡射生成下半部)</label>
+            <label><input type="checkbox" id="centerFlag"> **最後一行是中心層** (後半部鏡像且不重複中心行)</label>
             <button onclick="generateProcess()">生成作業單</button>
-            <button onclick="window.print()" style="background-color: #27ae60;">直接列印</button>
+            <button onclick="window.print()" style="background-color: #27ae60;">列印</button>
         </div>
     </div>
 
+    <h3>一、 疊構順序表</h3>
     <table class="result-table">
         <thead>
             <tr>
-                <th width="60">層別</th>
-                <th width="180">物料代碼</th>
-                <th width="60">mil</th>
-                <th>導角圖示 (厚面朝上)</th>
+                <th width="80">層別</th>
+                <th width="250">物料代碼</th>
+                <th width="100">mil</th>
+                <th>圖示 (厚面朝上)</th>
                 <th>手寫備註</th>
             </tr>
         </thead>
-        <tbody id="resultBody"></tbody>
+        <tbody id="stackBody"></tbody>
+    </table>
+
+    <h3>二、 物料彙整 (現場備料參考)</h3>
+    <table class="result-table">
+        <thead>
+            <tr>
+                <th width="250">物料代碼</th>
+                <th width="100">mil</th>
+                <th>導角標準</th>
+            </tr>
+        </thead>
+        <tbody id="summaryBody"></tbody>
     </table>
 </div>
 
@@ -85,47 +94,49 @@ function parseLine(line) {
     if (!raw) return null;
     
     let mil = "";
-    let c1 = "", c2 = "";
+    let c1 = "1", c2 = "1";
 
-    // 格式 A: 1-jn16-l1EF
     if (raw.includes('-')) {
         let parts = raw.split('-');
-        // 提取中間含數字的部分 (jn16)
-        let milMatch = parts[1].match(/\d+/);
-        mil = milMatch ? milMatch[0] : "00";
-        // 提取銅厚 (1E)
-        let copperPart = parts[2].match(/l([A-Z0-9]{2})/i) || parts[2].match(/E([A-Z0-9]{2})/i);
+        // 抓取中間段落，移除非字母數字字元
+        mil = parts[1].replace(/[a-zA-Z]/g, '') || parts[1];
+        let copperPart = parts[2].match(/[lE]([A-Z0-9]{2})/i);
         if(copperPart) { c1 = copperPart[1][0]; c2 = copperPart[1][1]; }
-    } 
-    // 格式 B: aY05E12
-    else {
+    } else {
+        // 抓取第3,4碼作為 mil (支援英文數字)
         mil = raw.substring(2, 4);
         let copperMatch = raw.match(/E([A-Z0-9]{2})/i);
         if(copperMatch) { c1 = copperMatch[1][0]; c2 = copperMatch[1][1]; }
     }
-
     return { full: raw, mil, c1, c2 };
 }
 
 function generateProcess() {
     const input = document.getElementById('inputList').value.trim().split('\n');
     const isCenter = document.getElementById('centerFlag').checked;
-    const tbody = document.getElementById('resultBody');
-    tbody.innerHTML = '';
+    const stackBody = document.getElementById('stackBody');
+    const summaryBody = document.getElementById('summaryBody');
+    
+    stackBody.innerHTML = '';
+    summaryBody.innerHTML = '';
 
-    let items = input.map(line => parseLine(line)).filter(x => x);
-    if (items.length === 0) return;
+    let baseItems = input.map(line => parseLine(line)).filter(x => x);
+    if (baseItems.length === 0) return;
 
-    let finalStack = [...items];
-    if (isCenter && items.length > 1) {
-        for (let i = items.length - 2; i >= 0; i--) finalStack.push(items[i]);
+    // 自動鏡像後半部 (不含最後一行)
+    let finalStack = [...baseItems];
+    if (isCenter && baseItems.length > 1) {
+        for (let i = baseItems.length - 2; i >= 0; i--) {
+            finalStack.push(baseItems[i]);
+        }
     }
 
     let asymOrder = 0, symOrder = 0;
-    let materialMaster = {}; // 用來記錄物料代碼對應的導角方式
+    let materialMaster = {}; 
+    let uniqueMaterials = [];
 
-    finalStack.forEach((item, idx) => {
-        // 如果這個物料還沒定義過導角方式，則根據當前順序計算
+    // 計算導角邏輯
+    finalStack.forEach((item) => {
         if (!materialMaster[item.full]) {
             let isAsym = item.c1 !== item.c2;
             let corners = [];
@@ -138,38 +149,53 @@ function generateProcess() {
                 let needFlip = w1 < w2;
                 label = needFlip ? item.c2 : item.c1;
                 
-                // 不對稱導角邏輯
-                if (asymOrder === 1) corners = needFlip ? [3] : [4]; // 導角3或4
+                if (asymOrder === 1) corners = needFlip ? [3] : [4];
                 else if (asymOrder === 2) corners = needFlip ? [2, 3, 4] : [1, 3, 4];
                 else if (asymOrder === 3) corners = needFlip ? [2, 4] : [1, 3];
             } else {
                 symOrder++;
                 label = item.c1;
-                // 對稱導角邏輯
-                if (symOrder === 2) corners = [3, 4]; // 下面兩角
-                else if (symOrder === 3) corners = [1, 2, 3, 4]; // 四角
+                if (symOrder === 2) corners = [3, 4];
+                else if (symOrder === 3) corners = [1, 2, 3, 4];
             }
-            materialMaster[item.full] = { label, corners };
+            materialMaster[item.full] = { label, corners, mil: item.mil };
+            uniqueMaterials.push(item.full);
         }
+    });
 
+    // 渲染一、疊構表
+    finalStack.forEach((item, idx) => {
         const master = materialMaster[item.full];
-        const row = tbody.insertRow();
-        row.innerHTML = `
-            <td>L${idx + 1}</td>
-            <td style="font-size:14px">${item.full}</td>
-            <td><b>${item.mil}</b></td>
-            <td>
-                <div class="pcb-container">
-                    ${master.label}
-                    ${master.corners.map(c => `<div class="slash s-${c}"></div>`).join('')}
-                </div>
-            </td>
-            <td class="note-cell"></td>
-        `;
+        stackBody.innerHTML += `
+            <tr>
+                <td>L${idx + 1}</td>
+                <td style="text-align:left">${item.full}</td>
+                <td><b>${item.mil}</b></td>
+                <td>
+                    <div class="pcb-container">
+                        ${master.label}${master.corners.map(c => `<div class="slash s-${c}"></div>`).join('')}
+                    </div>
+                </td>
+                <td></td>
+            </tr>`;
+    });
+
+    // 渲染二、物料彙整 (只顯示不重複的物料)
+    uniqueMaterials.forEach(mName => {
+        const master = materialMaster[mName];
+        summaryBody.innerHTML += `
+            <tr>
+                <td style="text-align:left">${mName}</td>
+                <td><b>${master.mil}</b></td>
+                <td>
+                    <div class="pcb-container">
+                        ${master.label}${master.corners.map(c => `<div class="slash s-${c}"></div>`).join('')}
+                    </div>
+                </td>
+            </tr>`;
     });
 }
 </script>
-
 </body>
 </html>
 
