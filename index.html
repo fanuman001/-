@@ -1,149 +1,118 @@
 <!DOCTYPE html>
 <html lang="zh-TW">
 <head>
-<meta charset="UTF-8">
-<title>銅箔基板疊構導角工具</title>
-<style>
-    body { font-family: "PingFang TC", sans-serif; padding: 20px; background: #f0f0f0; }
-    input, select, button { margin: 5px; padding: 5px; }
-    table { border-collapse: collapse; margin-top: 20px; }
-    table, th, td { border: 1px solid #333; padding: 5px; text-align: center; }
-</style>
+    <meta charset="UTF-8">
+    <title>PCB 導角作業自動化工具</title>
+    <style>
+        body { font-family: sans-serif; padding: 20px; background-color: #f4f4f4; }
+        .container { max-width: 900px; margin: auto; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        textarea { width: 100%; height: 100px; margin-bottom: 10px; }
+        button { padding: 10px 20px; background-color: #007bff; color: white; border: none; cursor: pointer; }
+        .result-table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        .result-table th, .result-table td { border: 1px solid #ddd; padding: 12px; text-align: center; }
+        .pcb-preview {
+            width: 80px; height: 110px;
+            border: 3px solid #000;
+            margin: auto;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px; font-weight: bold;
+        }
+        /* 導角樣式 */
+        .corner-1 { border-top-left-radius: 20px; }
+        .corner-2 { border-top-right-radius: 20px; }
+        .corner-3 { border-bottom-right-radius: 20px; }
+        .corner-4 { border-bottom-left-radius: 20px; }
+    </style>
 </head>
 <body>
 
-<h2>銅箔基板疊構導角工具</h2>
+<div class="container">
+    <h2>PCB 導角規則圖示化工具</h2>
+    <p>請輸入物料清單（每行一筆）：</p>
+    <textarea id="inputList" placeholder="例如：aY05E12&#10;ay06E21&#10;aSA4E11"></textarea>
+    <button onclick="processList()">產出導角作業單</button>
 
-<!-- 厚度權重設定 -->
-<div>
-    <h3>厚度權重設定</h3>
-    <div id="thickness-settings">
-        T: <input type="number" value="0" class="thickness-weight"> 
-        H: <input type="number" value="1" class="thickness-weight"> 
-        E: <input type="number" value="2" class="thickness-weight"> 
-        1: <input type="number" value="3" class="thickness-weight"> 
-        2: <input type="number" value="4" class="thickness-weight">
-        <button onclick="updateWeights()">更新權重</button>
-    </div>
-</div>
-
-<hr>
-
-<!-- 疊構輸入 -->
-<div>
-    <h3>疊構層數輸入</h3>
-    <textarea id="stack-input" rows="6" cols="50" placeholder="輸入每層物料名，每層一行，例如：
-1-jn16-l1EF
-1-jn16-l1EF
-1-nJA2-hTTF"></textarea><br>
-    <button onclick="processStack()">生成導角結果</button>
-</div>
-
-<hr>
-
-<!-- 導角結果 -->
-<div>
-    <h3>導角結果</h3>
-    <table id="stack-table">
+    <table class="result-table" id="outputTable">
         <thead>
             <tr>
-                <th>層數</th>
-                <th>物料名</th>
-                <th>厚度</th>
-                <th>厚面</th>
-                <th>對稱性</th>
-                <th>順序</th>
-                <th>導角圖示</th>
+                <th>層別</th>
+                <th>物料名稱</th>
+                <th>規格(mil)</th>
+                <th>厚度判定</th>
+                <th>導角圖示 (厚面朝上)</th>
             </tr>
         </thead>
-        <tbody></tbody>
+        <tbody id="resultBody"></tbody>
     </table>
 </div>
 
 <script>
-let thicknessWeights = { T:0, H:1, E:2, "1":3, "2":4 };
+const weight = { 'T': 1, 'H': 2, 'E': 3, '1': 4, '2': 5 };
 
-// 更新權重
-function updateWeights() {
-    const inputs = document.querySelectorAll('.thickness-weight');
-    const keys = ["T","H","E","1","2"];
-    inputs.forEach((inp, i) => {
-        thicknessWeights[keys[i]] = parseInt(inp.value);
-    });
-    alert("權重更新完成: " + JSON.stringify(thicknessWeights));
-}
+function processList() {
+    const input = document.getElementById('inputList').value.trim();
+    if (!input) return;
 
-// 判斷厚面及對稱性
-function analyzeThickness(code) {
-    // 範例格式: 1-jn16-l1EF
-    // mil = 16, 厚度 = 1E
-    let parts = code.split("-");
-    let thicknessCode = parts[2].slice(1); // 1EF -> EF
-    let left = thicknessCode[0];
-    let right = thicknessCode[1] || left; // 若單數用同一個
-    let leftW = thicknessWeights[left];
-    let rightW = thicknessWeights[right];
-    let thickFace = leftW >= rightW ? left : right; // 厚面
-    let symmetry = leftW === rightW ? "對稱" : "不對稱";
-    return { left, right, thickFace, symmetry };
-}
+    const lines = input.split('\n');
+    const resultBody = document.getElementById('resultBody');
+    resultBody.innerHTML = '';
 
-// 生成導角圖示（簡化示意）
-function generateChamfer(symmetry, order) {
-    if(symmetry==="對稱"){
-        if(order==1) return "不導角";
-        if(order==2) return "導上或下兩角";
-        if(order==3) return "四角導";
-    } else {
-        if(order==1) return "單角導(厚面)";
-        if(order==2) return "三角導(厚面)";
-        if(order==3) return "對角導(厚面)";
-    }
-    return "";
-}
+    let symCount = 0;
+    let asymCount = 0;
+    let history = {};
 
-// 將相同物料合併
-function mergeStack(stack) {
-    let merged = [];
-    let prev = null;
-    stack.forEach((item, idx) => {
-        if(prev && prev.code === item.code){
-            prev.count++;
+    lines.forEach((line, index) => {
+        // 解析邏輯
+        let cleanName = line.startsWith('1-') ? line.substring(2) : line;
+        let mil = cleanName.substring(2, 4);
+        let copperPart = cleanName.split('E')[1]; // 取得 E 之後的字元
+        let c1 = copperPart[0];
+        let c2 = copperPart[1];
+
+        let isAsym = c1 !== c2;
+        let thicknessLabel = "";
+        let corners = [];
+        let order = 0;
+
+        if (isAsym) {
+            // 不對稱邏輯
+            if (!history[line]) asymCount++;
+            order = asymCount;
+            let thickest = weight[c1] >= weight[c2] ? c1 : c2;
+            let needFlip = weight[c1] < weight[c2];
+            thicknessLabel = thickest;
+
+            if (order === 1) corners = needFlip ? [3] : [4]; // 順序1
+            else if (order === 2) corners = needFlip ? [2, 3, 4] : [1, 3, 4]; // 順序2
+            else if (order === 3) corners = needFlip ? [2, 4] : [1, 3]; // 順序3
         } else {
-            prev = {...item, count:1};
-            merged.push(prev);
+            // 對稱邏輯
+            if (!history[line]) symCount++;
+            order = symCount;
+            thicknessLabel = c1; // 對稱則顯示該厚度
+            if (order === 1) corners = [];
+            else if (order === 2) corners = [3, 4];
+            else if (order === 3) corners = [1, 2, 3, 4];
         }
-    });
-    return merged;
-}
 
-// 主流程
-function processStack() {
-    const input = document.getElementById('stack-input').value.trim().split("\n");
-    let stack = input.map((code, idx) => {
-        let {left, right, thickFace, symmetry} = analyzeThickness(code);
-        let order = symmetry==="對稱" ? 1 : 1; // 預設順序，可擴充
-        return {layer: idx+1, code, left, right, thickFace, symmetry, order};
-    });
-    stack = mergeStack(stack);
+        history[line] = true;
 
-    // 填表
-    const tbody = document.querySelector('#stack-table tbody');
-    tbody.innerHTML = "";
-    stack.forEach(item => {
-        const tr = document.createElement('tr');
-        tr.innerHTML = `
-            <td>${item.layer}</td>
-            <td>${item.code}${item.count>1 ? " x"+item.count : ""}</td>
-            <td>${item.left}/${item.right}</td>
-            <td>${item.thickFace}</td>
-            <td>${item.symmetry}</td>
-            <td>${item.order}</td>
-            <td>${generateChamfer(item.symmetry,item.order)}</td>
-        `;
-        tbody.appendChild(tr);
+        // 產生表格列
+        const row = resultBody.insertRow();
+        row.insertCell(0).innerText = `L${index + 1}`;
+        row.insertCell(1).innerText = line;
+        row.insertCell(2).innerText = `${parseInt(mil)} mil`;
+        row.insertCell(3).innerText = isAsym ? `${c1}/${c2} (${thicknessLabel}朝上)` : `${c1}/${c2}`;
+        
+        // 繪製 PCB 圖示
+        let pcbHtml = `<div class="pcb-preview ${corners.map(c => 'corner-' + c).join(' ')}">${thicknessLabel}</div>`;
+        row.insertCell(4).innerHTML = pcbHtml;
     });
 }
 </script>
+
 </body>
 </html>
