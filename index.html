@@ -2,7 +2,7 @@
 <html lang="zh-TW">
 <head>
     <meta charset="UTF-8">
-    <title>PCB 導角系統 v10 (直向列排版)</title>
+    <title>PCB 導角系統 v11 (直向虛線版)</title>
     <style>
         body { font-family: "Microsoft JhengHei", sans-serif; padding: 20px; background-color: #f0f2f5; margin: 0; }
         .container { max-width: 1100px; margin: auto; background: white; padding: 25px; border-radius: 12px; }
@@ -20,7 +20,7 @@
         .result-table th, .result-table td { border: 2px solid #000; padding: 6px; text-align: center; word-wrap: break-word; }
         .result-table th { background-color: #f8f9fa; }
 
-        /* 圖示核心樣式 */
+        /* 網頁預覽圖示 */
         .pcb-container {
             width: 40px; height: 55px; border: 2px solid #000; margin: auto; position: relative;
             background: #fff !important; display: flex; align-items: center; justify-content: center;
@@ -35,20 +35,20 @@
         .s-3 { bottom: 2px; right: -8px; transform: rotate(-45deg); }
         .s-4 { bottom: 2px; left: -8px; transform: rotate(45deg); }
 
-        /* 小標籤：改為直向排列關鍵 CSS */
+        /* 小標籤區域：直向排列關鍵 */
         #printArea { 
             display: none; 
-            flex-direction: column; /* 讓內容垂直往下排 */
-            flex-wrap: wrap;        /* 高度滿了自動往右開新的一列 */
-            height: 25cm;           /* 固定高度約為 A4 高度，強迫直向分列 */
-            gap: 2px; 
+            flex-direction: column; /* 強制垂直排列 */
+            flex-wrap: wrap;        /* 垂直排滿後自動往右擴展 */
+            height: 26cm;           /* 固定高度模擬 A4 */
+            gap: 0; 
             padding: 5px;
         }
         
         .mini-card {
-            width: 120px;           /* 寬度固定，避免跳行 */
-            height: 38px; 
-            border: 1px solid #000;
+            width: 125px; 
+            height: 40px; 
+            border: 1px dashed #000; /* 虛線分割 */
             display: flex; align-items: center; justify-content: space-between;
             padding: 0 8px; box-sizing: border-box; background: #fff !important;
             page-break-inside: avoid; -webkit-print-color-adjust: exact;
@@ -61,7 +61,7 @@
         }
         .slash-mini {
             position: absolute; width: 18px; height: 5px; background-color: #000 !important; z-index: 100;
-            box-shadow: 0 0 0.5px #000; -webkit-print-color-adjust: exact;
+            -webkit-print-color-adjust: exact;
         }
         .pcb-mini .s-1 { top: 1px; left: -6px; }
         .pcb-mini .s-2 { top: 1px; right: -6px; }
@@ -70,17 +70,16 @@
 
         @media print {
             body { background: white; padding: 0; }
-            .input-section, .controls, h2 { display: none !important; }
-            h3, table, #printArea { display: none !important; }
-
-            /* 模式 1: 列印彙整表 */
+            .container { box-shadow: none; border: none; max-width: 100%; padding: 0; }
+            .input-section, .controls, h2, #stackTableTitle, #stackTable { display: none !important; }
+            
+            /* 根據切換模式顯示內容 */
             body.print-mode-summary #summaryTableTitle, 
-            body.print-mode-summary #summaryTable { display: table !important; width: 100%; }
+            body.print-mode-summary #summaryTable { display: table !important; width: 100%; margin: 1cm; }
 
-            /* 模式 2: 列印小標籤 */
             body.print-mode-tags #printArea { display: flex !important; }
             
-            @page { size: A4; margin: 0.5cm; }
+            @page { size: A4 portrait; margin: 0; }
         }
     </style>
 </head>
@@ -88,26 +87,26 @@
 
 <div class="container">
     <div class="input-section">
-        <h2>PCB 導角系統 v10 (直向撕標版)</h2>
-        <textarea id="inputList" placeholder="請貼入物料代碼..."></textarea>
+        <h2>PCB 導角系統 v11 (直向虛線分割版)</h2>
+        <textarea id="inputList" placeholder="貼入物料清單..."></textarea>
         <div class="controls">
             <label><input type="checkbox" id="centerFlag" checked> 中間層鏡像</label>
-            <label>組數重複：<input type="number" id="repeatNum" value="15" style="width:50px"></label>
-            <button onclick="generateAll()">1. 生成預覽</button>
-            <button class="btn-print" onclick="printSummary()">2. 列印彙整清單</button>
-            <button class="btn-tags" onclick="printTags()">3. 列印直向小標</button>
+            <label>重複組數：<input type="number" id="repeatNum" value="15" style="width:50px"></label>
+            <button onclick="generateAll()">1. 生成預覽資料</button>
+            <button class="btn-print" onclick="printSummary()">2. 列印物料彙整</button>
+            <button class="btn-tags" onclick="printTags()">3. 列印直向小標 (虛線)</button>
         </div>
     </div>
 
-    <h3 id="stackTableTitle">一、 疊構順序確認</h3>
+    <h3 id="stackTableTitle">一、 疊構順序預覽</h3>
     <table class="result-table" id="stackTable">
-        <thead><tr><th width="10%">層別</th><th width="45%">物料代碼</th><th width="15%">規格</th><th width="30%">導角</th></tr></thead>
+        <thead><tr><th width="10%">層別</th><th width="45%">物料代碼</th><th width="15%">規格</th><th width="30%">導角圖示</th></tr></thead>
         <tbody id="stackBody"></tbody>
     </table>
 
-    <h3 id="summaryTableTitle">二、 物料彙整 (現場列印)</h3>
-    <table class="result-table" id="summaryTable">
-        <thead><tr><th width="35%">物料代碼</th><th width="15%">規格</th><th width="20%">導角標準</th><th width="30%">備註</th></tr></thead>
+    <h3 id="summaryTableTitle" style="display:none;">二、 物料彙整表</h3>
+    <table class="result-table" id="summaryTable" style="display:none;">
+        <thead><tr><th width="35%">物料代碼</th><th width="15%">規格</th><th width="20%">導角標準</th><th width="30%">彙整備註</th></tr></thead>
         <tbody id="summaryBody"></tbody>
     </table>
 
@@ -152,6 +151,8 @@ function generateAll() {
     stackBody.innerHTML = '';
     summaryBody.innerHTML = '';
     printArea.innerHTML = '';
+    document.getElementById('summaryTable').style.display = 'table';
+    document.getElementById('summaryTableTitle').style.display = 'block';
 
     let baseItems = input.map(line => parseLine(line)).filter(x => x);
     if (baseItems.length === 0) return;
@@ -176,7 +177,8 @@ function generateAll() {
                 else if (asymOrder === 3) corners = needFlip ? [2, 4] : [1, 3];
             } else {
                 symOrder++; label = item.c1;
-                if (symOrder === 2) corners = [3, 4];
+                if (symOrder === 1) corners = [];
+                else if (symOrder === 2) corners = [3, 4];
                 else if (symOrder === 3) corners = [1, 2, 3, 4];
             }
             let color = colorPool[uniqueList.length % colorPool.length];
@@ -195,7 +197,7 @@ function generateAll() {
         summaryBody.innerHTML += `<tr style="background-color: ${m.color}"><td style="text-align:left">${mName}</td><td>${m.spec}</td><td><div class="pcb-container">${m.label}${m.corners.map(c => `<div class="slash s-${c}"></div>`).join('')}</div></td><td></td></tr>`;
     });
 
-    // 直向排序：重複組數
+    // 直向排序：以一組物料為單位往下排，然後循環
     for(let r=0; r < groupRepeat; r++) {
         uniqueList.forEach(mName => {
             const m = materialMaster[mName];
