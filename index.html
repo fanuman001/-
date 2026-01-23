@@ -2,39 +2,63 @@
 <html lang="zh-TW">
 <head>
     <meta charset="UTF-8">
-    <title>PCB 導角圖示化作業系統 v4</title>
+    <title>PCB 導角作業小卡系統 v5</title>
     <style>
-        body { font-family: "Microsoft JhengHei", sans-serif; padding: 20px; background-color: #f0f2f5; }
+        body { font-family: "Microsoft JhengHei", sans-serif; padding: 20px; background-color: #f0f2f5; margin: 0; }
         .container { max-width: 1000px; margin: auto; background: white; padding: 25px; border-radius: 12px; }
         .input-section { border-bottom: 2px solid #eee; padding-bottom: 20px; margin-bottom: 20px; }
-        textarea { width: 100%; height: 120px; padding: 10px; border: 1px solid #ccc; font-size: 16px; }
+        textarea { width: 100%; height: 100px; padding: 10px; border: 1px solid #ccc; font-size: 16px; }
         .controls { margin-top: 10px; display: flex; align-items: center; gap: 20px; }
         button { padding: 12px 30px; background-color: #2c3e50; color: white; border: none; cursor: pointer; border-radius: 4px; }
         
-        h3 { border-left: 5px solid #2c3e50; padding-left: 10px; margin-top: 30px; }
-        .result-table { width: 100%; border-collapse: collapse; margin-top: 10px; table-layout: fixed; }
-        .result-table th, .result-table td { border: 2px solid #000; padding: 10px; text-align: center; word-wrap: break-word; }
-        .result-table th { background-color: #eee; }
+        h3 { border-left: 5px solid #2c3e50; padding-left: 10px; margin: 20px 0 10px 0; }
         
+        /* 網頁顯示用表格 */
+        .result-table { width: 100%; border-collapse: collapse; margin-top: 10px; table-layout: fixed; }
+        .result-table th, .result-table td { border: 1px solid #000; padding: 8px; text-align: center; font-size: 14px; }
+        .result-table th { background-color: #eee; }
+
+        /* 列印小卡佈局 */
+        #printArea { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+        .card {
+            width: 45%; /* A4一排兩張 */
+            border: 2px dashed #000;
+            padding: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: #fff;
+            position: relative;
+            page-break-inside: avoid;
+        }
+        .card-color-strip {
+            position: absolute;
+            left: 0; top: 0; bottom: 0;
+            width: 10px;
+        }
+        .card-info { flex: 1; text-align: left; padding-left: 15px; }
+        .card-info div { margin-bottom: 5px; }
+        .card-name { font-size: 14px; color: #333; word-break: break-all; }
+        .card-spec { font-size: 18px; font-weight: bold; color: #d35400; }
+        .card-note { border-top: 1px solid #ccc; margin-top: 8px; padding-top: 5px; font-size: 12px; color: #666; height: 30px; }
+
         /* 圖示核心 */
         .pcb-container {
-            width: 50px; height: 70px;
+            width: 60px; height: 80px;
             border: 3px solid #000;
-            margin: auto;
             position: relative;
             background: #fff !important;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 20px; font-weight: 900;
+            font-size: 24px; font-weight: 900;
             -webkit-print-color-adjust: exact;
             print-color-adjust: exact;
         }
 
         .slash {
             position: absolute;
-            width: 30px;
-            height: 6px;
+            width: 35px; height: 6px;
             background-color: #000 !important;
             -webkit-print-color-adjust: exact;
         }
@@ -43,11 +67,11 @@
         .s-3 { bottom: 4px; right: -10px; transform: rotate(-45deg); }
         .s-4 { bottom: 4px; left: -10px; transform: rotate(45deg); }
 
-        /* 列印設定：確保背景顏色顯示 */
         @media print {
-            .input-section, .controls { display: none; }
             body { background: white; padding: 0; }
-            .result-table td { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .input-section, .controls, h3, .result-table { display: none !important; }
+            #printArea { display: flex !important; width: 100%; }
+            .card { border: 1px solid #000; } /* 列印時實線方便裁切 */
         }
     </style>
 </head>
@@ -55,46 +79,34 @@
 
 <div class="container">
     <div class="input-section">
-        <h2>PCB 導角作業圖示單 (自動分類與鏡像)</h2>
-        <textarea id="inputList" placeholder="aY05E12&#10;ay06E21&#10;aSA4E11"></textarea>
+        <h2>導角作業小卡系統 (A4 裁切版)</h2>
+        <textarea id="inputList" placeholder="1-jn16-l1EF&#10;aY05E12"></textarea>
         <div class="controls">
-            <label><input type="checkbox" id="centerFlag" checked> 最後一行是中間層</label>
-            <button onclick="generateProcess()">生成作業單</button>
-            <button onclick="window.print()" style="background-color: #27ae60;">列印此單</button>
+            <label><input type="checkbox" id="centerFlag" checked> 最後一行是中心層</label>
+            <button onclick="generateProcess()">生成預覽與小卡</button>
+            <button onclick="window.print()" style="background-color: #27ae60;">列印現場裁切小卡</button>
         </div>
     </div>
 
-    <h3>一、 疊構順序表</h3>
+    <h3>一、 疊構順序預覽 (僅網頁顯示)</h3>
     <table class="result-table">
         <thead>
             <tr>
-                <th width="10%">層別</th>
-                <th width="40%">物料代碼</th>
-                <th width="15%">mil</th>
-                <th width="35%">圖示 (厚面朝上)</th>
+                <th width="15%">層別</th>
+                <th width="50%">物料代碼</th>
+                <th width="35%">圖示</th>
             </tr>
         </thead>
         <tbody id="stackBody"></tbody>
     </table>
 
-    <h3>二、 物料彙整 (現場備料與備註)</h3>
-    <table class="result-table">
-        <thead>
-            <tr>
-                <th width="35%">物料代碼</th>
-                <th width="10%">mil</th>
-                <th width="20%">導角標準</th>
-                <th width="35%">彙整備註</th>
-            </tr>
-        </thead>
-        <tbody id="summaryBody"></tbody>
-    </table>
+    <h3>二、 現場裁切小卡 (列印區域)</h3>
+    <div id="printArea"></div>
 </div>
 
 <script>
 const weightMap = { 'T': 1, 'H': 2, 'E': 3, 'I': 4, '1': 5, '2': 6 };
-// 預設背景顏色池，用於區分物料
-const colorPool = ['#e8f4fd', '#fef9e7', '#ebf5fb', '#f4ecf7', '#eafaf1', '#fdf2e9', '#f2f3f4'];
+const colorPool = ['#3498db', '#f1c40f', '#e67e22', '#9b59b6', '#2ecc71', '#e74c3c'];
 
 function parseLine(line) {
     let raw = line.trim();
@@ -103,25 +115,28 @@ function parseLine(line) {
 
     if (raw.includes('-')) {
         let parts = raw.split('-');
-        mil = parts[1].replace(/[a-zA-Z]/g, '') || parts[1];
+        // 精確抓取 mil：過濾非數字，確保只拿兩碼數字
+        let match = parts[1].match(/\d{2}/);
+        mil = match ? match[0] : "XX";
         let copperPart = parts[2].match(/[lE]([A-Z0-9]{2})/i);
         if(copperPart) { c1 = copperPart[1][0]; c2 = copperPart[1][1]; }
     } else {
-        mil = raw.substring(2, 4);
+        // 格式 aY05E12
+        mil = raw.substring(2, 4).replace(/[^0-9]/g, 'X');
         let copperMatch = raw.match(/E([A-Z0-9]{2})/i);
         if(copperMatch) { c1 = copperMatch[1][0]; c2 = copperMatch[1][1]; }
     }
-    return { full: raw, mil, c1, c2 };
+    return { full: raw, mil, c1, c2, spec: `${mil}mil-${c1}/${c2}` };
 }
 
 function generateProcess() {
     const input = document.getElementById('inputList').value.trim().split('\n');
     const isCenter = document.getElementById('centerFlag').checked;
     const stackBody = document.getElementById('stackBody');
-    const summaryBody = document.getElementById('summaryBody');
+    const printArea = document.getElementById('printArea');
     
     stackBody.innerHTML = '';
-    summaryBody.innerHTML = '';
+    printArea.innerHTML = '';
 
     let baseItems = input.map(line => parseLine(line)).filter(x => x);
     if (baseItems.length === 0) return;
@@ -153,13 +168,11 @@ function generateProcess() {
             } else {
                 symOrder++;
                 label = item.c1;
-                if (symOrder === 1) corners = [];
-                else if (symOrder === 2) corners = [3, 4];
+                if (symOrder === 2) corners = [3, 4];
                 else if (symOrder === 3) corners = [1, 2, 3, 4];
             }
-            // 分配顏色
             let color = colorPool[uniqueMaterials.length % colorPool.length];
-            materialMaster[item.full] = { label, corners, mil: item.mil, color };
+            materialMaster[item.full] = { label, corners, spec: item.spec, color };
             uniqueMaterials.push(item.full);
         }
     });
@@ -168,32 +181,32 @@ function generateProcess() {
     finalStack.forEach((item, idx) => {
         const master = materialMaster[item.full];
         stackBody.innerHTML += `
-            <tr style="background-color: ${master.color}">
+            <tr style="border-left: 10px solid ${master.color}">
                 <td>L${idx + 1}</td>
                 <td style="text-align:left">${item.full}</td>
-                <td><b>${item.mil}</b></td>
                 <td>
-                    <div class="pcb-container">
-                        ${master.label}${master.corners.map(c => `<div class="slash s-${c}"></div>`).join('')}
+                    <div class="pcb-container" style="width:40px; height:50px; font-size:14px;">
+                        ${master.label}${master.corners.map(c => `<div class="slash s-${c}" style="width:20px; height:3px;"></div>`).join('')}
                     </div>
                 </td>
             </tr>`;
     });
 
-    // 渲染彙整表
+    // 渲染彙整小卡 (裁切區)
     uniqueMaterials.forEach(mName => {
         const master = materialMaster[mName];
-        summaryBody.innerHTML += `
-            <tr style="background-color: ${master.color}">
-                <td style="text-align:left">${mName}</td>
-                <td><b>${master.mil}</b></td>
-                <td>
-                    <div class="pcb-container">
-                        ${master.label}${master.corners.map(c => `<div class="slash s-${c}"></div>`).join('')}
-                    </div>
-                </td>
-                <td></td>
-            </tr>`;
+        printArea.innerHTML += `
+            <div class="card">
+                <div class="card-color-strip" style="background-color: ${master.color}"></div>
+                <div class="card-info">
+                    <div class="card-name">${mName}</div>
+                    <div class="card-spec">${master.spec}</div>
+                    <div class="card-note">備註：__________________</div>
+                </div>
+                <div class="pcb-container">
+                    ${master.label}${master.corners.map(c => `<div class="slash s-${c}"></div>`).join('')}
+                </div>
+            </div>`;
     });
 }
 </script>
