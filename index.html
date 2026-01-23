@@ -2,7 +2,7 @@
 <html lang="zh-TW">
 <head>
     <meta charset="UTF-8">
-    <title>PCB 導角系統 v13 (精準定位版)</title>
+    <title>PCB 導角系統 v14 (分段定位版)</title>
     <style>
         body { font-family: "Microsoft JhengHei", sans-serif; padding: 20px; background-color: #f0f2f5; margin: 0; }
         .container { max-width: 1100px; margin: auto; background: white; padding: 25px; border-radius: 12px; }
@@ -84,8 +84,8 @@
 
 <div class="container">
     <div class="input-section">
-        <h2>PCB 導角系統 v13 (精準定位)</h2>
-        <textarea id="inputList" placeholder="支援：1-@@01-b1HA / 1-fs02-a12O6 / fa02a12"></textarea>
+        <h2>PCB 導角系統 v14 (結構分段定位)</h2>
+        <textarea id="inputList" placeholder="支援：1-fsA3-aTTD / 1-gq09-TTTF / fa02a12"></textarea>
         <div class="controls">
             <label><input type="checkbox" id="centerFlag" checked> 中間層鏡像</label>
             <label>重複組數：<input type="number" id="repeatNum" value="15" style="width:50px"></label>
@@ -111,7 +111,6 @@
 </div>
 
 <script>
-// 權重表：加入數字權重以支援 1/2oz 比較
 const weightMap = { 'T': 1, 'H': 2, 'E': 3, 'I': 4, '1': 5, '2': 6, '3': 7, '4': 8 };
 const colorPool = ['#e8f4fd', '#fef9e7', '#ebf5fb', '#f4ecf7', '#eafaf1', '#fdf2e9', '#f2f3f4'];
 
@@ -121,16 +120,35 @@ function parseLine(line) {
     
     let mil = "XX", c1 = "1", c2 = "1";
 
-    // 使用正則表達式尋找厚度數字(2位)及其後的區塊
-    // 邏輯：找 2 位數字，其後跟著 1 個非數字字母(未裁切代碼)，再抓後面的 2 個字元(銅厚)
-    let pattern = /(\d{2})[a-zA-Z1-9]([a-zA-Z0-9]{2})/;
-    let match = raw.match(pattern);
+    if (raw.includes('-')) {
+        // 1. 結構化分段：以連字號分割
+        let parts = raw.split('-');
+        let lastPart = parts[parts.length - 1]; // 最後一段，如 aTTD
+        let midPart = parts[parts.length - 2];  // 倒數第二段，如 fsA3
 
-    if (match) {
-        mil = match[1];      // 抓到的前兩位數字 (Mil)
-        let copper = match[2]; // 抓到的後兩位字元 (銅厚)
-        c1 = copper[0];
-        c2 = copper[1];
+        // 2. 抓取 Mil：取倒數第二段最後兩位
+        if (midPart && midPart.length >= 2) {
+            mil = midPart.slice(-2);
+        }
+
+        // 3. 抓取 銅厚：取最後一段的第 2, 3 位 (跳過未裁切碼)
+        if (lastPart && lastPart.length >= 3) {
+            c1 = lastPart[1];
+            c2 = lastPart[2];
+        } else if (lastPart && lastPart.length === 2) {
+            // 防呆：若最後一段剛好只有兩碼
+            c1 = lastPart[0];
+            c2 = lastPart[1];
+        }
+    } else {
+        // 無連字號模式 (如 fa02a12)
+        // 尋找第一個字母後面的數字區塊作為 Mil，或採用固定偏移
+        let match = raw.match(/(\d{2})[a-zA-Z]([a-zA-Z0-9]{2})/);
+        if (match) {
+            mil = match[1];
+            c1 = match[2][0];
+            c2 = match[2][1];
+        }
     }
 
     return { full: raw, mil, c1, c2, spec: `${mil}mil-${c1}/${c2}` };
