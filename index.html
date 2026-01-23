@@ -2,71 +2,69 @@
 <html lang="zh-TW">
 <head>
     <meta charset="UTF-8">
-    <title>PCB 導角全功能開單系統 v7</title>
+    <title>PCB 導角全功能系統 v8</title>
     <style>
         body { font-family: "Microsoft JhengHei", sans-serif; padding: 20px; background-color: #f0f2f5; margin: 0; }
-        .container { max-width: 1100px; margin: auto; background: white; padding: 25px; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .container { max-width: 1100px; margin: auto; background: white; padding: 25px; border-radius: 12px; }
         .input-section { border-bottom: 2px solid #eee; padding-bottom: 20px; margin-bottom: 20px; }
         textarea { width: 100%; height: 100px; padding: 10px; border: 1px solid #ccc; font-size: 16px; border-radius: 4px; }
         .controls { margin-top: 10px; display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
         button { padding: 12px 30px; background-color: #2c3e50; color: white; border: none; cursor: pointer; border-radius: 4px; font-weight: bold; }
-        button:hover { background-color: #34495e; }
         
         h3 { border-left: 5px solid #2c3e50; padding-left: 10px; margin-top: 30px; color: #2c3e50; }
         .result-table { width: 100%; border-collapse: collapse; margin-top: 10px; table-layout: fixed; background: white; }
         .result-table th, .result-table td { border: 2px solid #000; padding: 8px; text-align: center; word-wrap: break-word; }
         .result-table th { background-color: #f8f9fa; }
 
-        /* 核心圖示樣式 (網頁表格用) */
+        /* 核心圖示樣式 */
         .pcb-container {
-            width: 45px; height: 60px;
-            border: 2px solid #000;
-            margin: auto;
-            position: relative;
-            background: #fff !important;
-            display: flex; align-items: center; justify-content: center;
-            font-size: 18px; font-weight: 900;
-            -webkit-print-color-adjust: exact;
+            width: 45px; height: 60px; border: 2px solid #000; margin: auto; position: relative;
+            background: #fff !important; display: flex; align-items: center; justify-content: center;
+            font-size: 18px; font-weight: 900; -webkit-print-color-adjust: exact;
         }
         .slash {
-            position: absolute;
-            width: 25px; height: 5px;
-            background-color: #000 !important;
-            z-index: 10;
+            position: absolute; width: 28px; height: 6px; background-color: #000 !important; z-index: 10;
+            -webkit-print-color-adjust: exact;
         }
         .s-1 { top: 3px; left: -8px; transform: rotate(-45deg); }
         .s-2 { top: 3px; right: -8px; transform: rotate(45deg); }
         .s-3 { bottom: 3px; right: -8px; transform: rotate(-45deg); }
         .s-4 { bottom: 3px; left: -8px; transform: rotate(45deg); }
 
-        /* A4 滿版小標籤區域 (預設隱藏，列印顯示) */
-        #printArea { display: none; flex-wrap: wrap; gap: 3px; padding: 5px; }
+        /* A4 滿版小標籤 */
+        #printArea { display: none; flex-wrap: wrap; gap: 4px; padding: 10px; margin-top: 20px; border-top: 2px dashed #ccc; }
         
         .mini-card {
-            width: 95px; height: 45px; /* 更小一些以利滿版 */
-            border: 1px solid #000;
+            width: 100px; height: 50px; border: 1.5px solid #000;
             display: flex; align-items: center; justify-content: space-between;
-            padding: 2px 5px; box-sizing: border-box;
-            background: #fff; page-break-inside: avoid;
+            padding: 2px 8px; box-sizing: border-box; background: #fff !important;
+            page-break-inside: avoid; -webkit-print-color-adjust: exact;
         }
-        .mini-info { font-size: 11px; font-weight: bold; flex: 1; text-align: left; line-height: 1.2; }
+        .mini-info { font-size: 13px; font-weight: bold; flex: 1; text-align: left; }
         .pcb-mini {
-            width: 28px; height: 38px;
-            border: 2px solid #000;
-            position: relative;
+            width: 32px; height: 42px; border: 2px solid #000; position: relative;
             display: flex; align-items: center; justify-content: center;
-            font-size: 13px; font-weight: 900; flex-shrink: 0;
+            font-size: 14px; font-weight: 900; flex-shrink: 0; background: #fff !important;
         }
+        /* 強化小卡導角線 */
         .slash-mini {
-            position: absolute;
-            width: 18px; height: 4px; /* 加粗黑線 */
-            background-color: #000 !important;
+            position: absolute; width: 20px; height: 6px; /* 加粗到 6px */
+            background-color: #000 !important; z-index: 100;
+            -webkit-print-color-adjust: exact;
         }
+        /* 重新定義小卡專用定位，確保不會飛出去 */
+        .pcb-mini .s-1 { top: 1px; left: -6px; }
+        .pcb-mini .s-2 { top: 1px; right: -6px; }
+        .pcb-mini .s-3 { bottom: 1px; right: -6px; }
+        .pcb-mini .s-4 { bottom: 1px; left: -6px; }
 
         @media print {
-            .container, .input-section, .controls, h3, .result-table { display: none !important; }
-            #printArea { display: flex !important; width: 100%; }
-            @page { margin: 0.3cm; }
+            .input-section, .controls, #stackTableTitle, #stackTable { display: none !important; }
+            .container { box-shadow: none; padding: 0; max-width: 100%; }
+            #summaryTableTitle, #summaryTable, #printArea { display: flex !important; display: table !important; }
+            #printArea { display: flex !important; border: none; }
+            h3 { font-size: 16pt; margin-bottom: 5px; }
+            @page { margin: 1cm; }
         }
     </style>
 </head>
@@ -74,18 +72,18 @@
 
 <div class="container">
     <div class="input-section">
-        <h2>PCB 導角全功能系統 (預覽+彙整+滿版小標)</h2>
-        <textarea id="inputList" placeholder="1-jn16-l1EF&#10;aY05E12&#10;ay06E21"></textarea>
+        <h2>PCB 導角全功能系統 v8 (強化導角線)</h2>
+        <textarea id="inputList" placeholder="請貼入物料清單..."></textarea>
         <div class="controls">
             <label><input type="checkbox" id="centerFlag" checked> 最後一行是中間層</label>
-            <label>小標重複次數：<input type="number" id="repeatNum" value="20" style="width:55px"></label>
-            <button onclick="generateAll()">生成所有表格與小卡</button>
-            <button onclick="window.print()" style="background-color: #27ae60;">列印 A4 滿版標籤</button>
+            <label>重複次數：<input type="number" id="repeatNum" value="15" style="width:55px"></label>
+            <button onclick="generateAll()">生成資料</button>
+            <button onclick="window.print()" style="background-color: #27ae60;">列印彙整與標籤</button>
         </div>
     </div>
 
-    <h3>一、 疊構順序確認</h3>
-    <table class="result-table">
+    <h3 id="stackTableTitle">一、 疊構順序確認</h3>
+    <table class="result-table" id="stackTable">
         <thead>
             <tr>
                 <th width="10%">層別</th>
@@ -97,21 +95,21 @@
         <tbody id="stackBody"></tbody>
     </table>
 
-    <h3>二、 物料彙整表</h3>
-    <table class="result-table">
+    <h3 id="summaryTableTitle">二、 物料彙整 (列印區)</h3>
+    <table class="result-table" id="summaryTable">
         <thead>
             <tr>
                 <th width="35%">物料代碼</th>
                 <th width="15%">規格</th>
                 <th width="20%">導角標準</th>
-                <th width="30%">手寫備註</th>
+                <th width="30%">彙整備註</th>
             </tr>
         </thead>
         <tbody id="summaryBody"></tbody>
     </table>
-</div>
 
-<div id="printArea"></div>
+    <div id="printArea"></div>
+</div>
 
 <script>
 const weightMap = { 'T': 1, 'H': 2, 'E': 3, 'I': 4, '1': 5, '2': 6 };
@@ -190,7 +188,7 @@ function generateAll() {
         }
     });
 
-    // 1. 疊構順序表 (含顏色區分與圖示)
+    // 1. 疊構順序表
     finalStack.forEach((item, idx) => {
         const m = materialMaster[item.full];
         stackBody.innerHTML += `
@@ -204,7 +202,7 @@ function generateAll() {
             </tr>`;
     });
 
-    // 2. 物料彙整表 (含備註與圖示)
+    // 2. 物料彙整表 & 小標籤
     uniqueList.forEach(mName => {
         const m = materialMaster[mName];
         summaryBody.innerHTML += `
@@ -217,7 +215,7 @@ function generateAll() {
                 <td></td>
             </tr>`;
         
-        // 3. 滿版小卡區域
+        // 生成重複小卡
         for(let r=0; r < repeatCount; r++) {
             printArea.innerHTML += `
                 <div class="mini-card">
